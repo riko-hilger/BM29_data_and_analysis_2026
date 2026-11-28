@@ -2697,4 +2697,17 @@ best_fits = {
     }
 }
 
+"""
+Block 3: pure protein scattering analysis of E61V and E46K (A124T in Mohammed's paper)\\
+Block 4: 15 mM LV4 + aSyn, 0 to 100 uM ==> sph. asym. fits, omega plots showing minor differences between WT and variants for E61V and E46K (A124T in Mohammed's paper), lognormal polydispersity development \\
+Block 5: 15 mM LV4 with rests of G14R, A53T, A30P ($\leq$25 uM) ==> wrong buffer was used; no valid bgr. sub. possible \\
+Block 6: (i) DOPC/GM1 (80/20) series (6 to 100 uM) with WT, at 25 uM with A124T, E46K, E61V ==> good fits with additional outer layer for GM1 head group, nice EDP evolution, fitting two layers (inside and outside) gives no real improvement of the fit; (ii) same measurements for POPG \cite{Cholak2020} ==> good fits in sph. asym. lognormal, lognormal polydispersity development \\ 
+Block 7: high concentrations (75, 100 uM) of aSyn (WT, variants) with pure DOPS and DOPC/DOPS (80/20) ==> DOPC/DOPS successful, no really satisfying fits for DOPS (Appendix ?) \\
+Block 8: 15 mM LV4 with aSyn WT and G14R peptides (1-25) ==> no visible changes, there seem to be problems with peptides \\
+Block 9: lower aSyn concentrations for pure DOPS and DOPC/DOPS (80/20) ==> see Block 7\\
+Block 10: LV4 and LV2 with Syn1 up to 2 uM ==> fit models ???\\
+Block 12: aSyn WT up to 80 uM with LV4 (30, 100, 200 nm), with pure DOPC, E61V with LV4 (30, 100, 200 nm), vesicles prepared with WT and G14R peptides (1-25) ==> different radii are not found during fitting (all ca. 15 nm), therefore currently no meaningful information about curvature dependece of aSyn binding \\
+Block 13: cluster architecture, aSyn's effect on density \cite{Sansevrino2023}, CSLBs and LV4 with Syn1 and aSyn ==> small change in distance of CSLBs depending on aSyn/ATP found, how to analyze LV4 ???\\ 
+Block 14: effect of ATP \cite{Milovanovic2018} -- CSLBs, LV4 with Syn1 and ATP ==> see Block 13 \\
+"""
 
