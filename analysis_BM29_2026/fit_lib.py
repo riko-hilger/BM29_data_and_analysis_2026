@@ -11,6 +11,8 @@ from pathlib import Path
 from multiprocessing import Pool
 from functools import partial
 from tqdm import tqdm
+import BM29_lib as BM29
+from scipy.stats import lognorm
 
 plt.rcParams['font.size']   = 18
 plt.rcParams['text.usetex'] = True
@@ -43,6 +45,31 @@ base_path = Path("/home/AG_Salditt/Projekte_Membranbiophysik/Riko_BA/Data/BM26/S
 #============== DAB (Debye Anderson Brumberger) Model =====================================
 def DAB_model(q, c, xi):
     return c / (1 + (q*xi)**2)**2
+
+# ================== model for spherical ULV (asym. EDP) with lognormal, bimodal polydispersity =============================
+
+def lognormal_polydisp_bimodal(R, s1, R1, s2, R2, w):
+    # R0 is the median of the distribution, sigma is the shape parameter (not standard deviation) !!!
+    # the weight w guarantees that the total distribution is normalized to 1 at all time
+    P = w * lognorm.pdf(R, s=s1, scale=R1) + (1-w) *lognorm.pdf(R, s=s2, scale=R2)
+    return P
+
+def ULV_spheric_asym_lognormal_bimodal(q, R1, s1, R2, s2, w, rho_h1,   rho_h2,   sigma_h1,  sigma_h2,  sigma_c,    z_h,   scale, c2, c3, c4):
+    # R2 > R1 should hold
+    I_func_partial = partial(spheric_asym_lognormal_bimodal_integrator, R1=R1, s1=s1, R2=R2, s2=s2, w=w, rho_h1=rho_h1, rho_h2=rho_h2,
+                             sigma_h1=sigma_h1, sigma_h2=sigma_h2, sigma_c=sigma_c, z_h=z_h)
+    with Pool(processes=9) as pool: 
+        #I_res = list(tqdm(pool.imap(I_func_partial, q), total=len(q), desc="Computing I(q)", ncols=80))
+        I_res = pool.map(I_func_partial, q)
+
+    return scale * np.array(I_res) + c2 * q**(-c3) + c4      
+
+def spheric_asym_lognormal_bimodal_integrator(q, R1, s1, R2, s2, w, rho_h1,   rho_h2,   sigma_h1,  sigma_h2,  sigma_c,    z_h):
+    #q, R, sigma_R, eps, sigma_eps, rho_h, sigma_h, sigma_c, z_h = args
+    n_R    = 1000
+    R_vals = np.linspace(1e-1, 85, n_R)    
+    I      = np.trapezoid(lognormal_polydisp_bimodal(R_vals, s1, R1, s2, R2, w) * np.abs(F_spheric_asym(q, R_vals, rho_h1, rho_h2, sigma_h1, sigma_h2, sigma_c, z_h))**2, R_vals)
+    return I 
 
 # ================== model for spherical ULV (asym. EDP) with lognorm. polydisp., TWO protein layers =============================
 
@@ -899,7 +926,6 @@ def F_spheric_asym(q, R, rho_h1, rho_h2, sigma_h1, sigma_h2, sigma_c, z_h):
 
 #=========== spherical ULV model with numerical integration over LOG NORMAL polydispersity =====================================
 # ============= Log-normal distribution for polydispersity ==========================================
-from scipy.stats import lognorm
 def lognormal_polydisp(R, sigma, R0):
     P = lognorm.pdf(R, s=sigma, scale=R0)
     return P
@@ -1052,17 +1078,37 @@ def gaussian(r, rho_pos, sigma, rho_h):
 
     return rho_h * np.exp(-0.5 * ((r - rho_pos) / sigma)**2)
 
-def EDP_analysis(params):
+def EDP_analysis(params, fit_function_name = "ULV_spheric_asym_C4", sample=None):
     R = 0
-    rho_h1, rho_h2, sigma_h1, sigma_h2, sigma_c, z_h = params
-    r = np.linspace(R - 2*z_h, R + 2*z_h, 10000)
-    rho_h   = [rho_h1, -1, rho_h2]
-    rho_pos = [R - z_h, R, R + z_h]
-    sigma   = [sigma_h1, sigma_c, sigma_h2]
-    
-    rho = np.zeros_like(r)
-    for i in range(3):
-        rho += gaussian(r, rho_pos[i], sigma[i], rho_h[i])
+    if sample != None:
+        if ((fit_function_name == "ULV_spheric_asym_C4") or (fit_function_name == "ULV_spheric_asym_C4_lognormal")):
+            _, _,   rho_h1,   rho_h2,   sigma_h1,  sigma_h2,  sigma_c,    z_h,   _, _ = BM29.best_fits[sample][fit_function_name][1]
+            r = np.linspace(R - 2*z_h, R + 3*z_h, 2000)
+            rho_h3, z_h3, sigma_h3 = 0, 1, 1
+            rho_in, z_in, sigma_in = 0, 1, 1
+        elif ((fit_function_name == "ULV_sph_asym_prot_layer") or (fit_function_name == "ULV_lognormal_sph_asym_prot_layer")):
+            _, _, rho_h1, rho_h2, sigma_h1, sigma_h2, sigma_c, z_h, z_h3, sigma_h3, rho_h3, _, _ = BM29.best_fits[sample][fit_function_name][1]
+            rho_in, z_in, sigma_in = 0, 1, 1
+            r = np.linspace(R - 2*z_h, R + 4*z_h, 2000)
+        elif fit_function_name == "ULV_lognormal_sph_asym_TWO_prot_layers":
+            _, _, rho_h1, rho_h2, sigma_h1, sigma_h2, sigma_c, z_h, z_out, sigma_out, rho_out, z_in, sigma_in, rho_in, _, _ = BM29.best_fits[sample][fit_function_name][1]
+            rho_h3, z_h3, sigma_h3 = rho_out, z_out, sigma_out
+            r = np.linspace(R - 3.25*z_h, R + 3.25*z_h, 2000)
+        rho_h   = [rho_in, rho_h1, -1, rho_h2, rho_h3]
+        rho_pos = [R - z_in, R - z_h, R, R + z_h, R + z_h3]
+        sigma   = [sigma_in, sigma_h1, sigma_c, sigma_h2, sigma_h3]
+        rho = np.zeros_like(r)
+        for i in range(5):
+            rho += gaussian(r, rho_pos[i], sigma[i], rho_h[i])
+    else:
+        rho_h1, rho_h2, sigma_h1, sigma_h2, sigma_c, z_h = params
+        r = np.linspace(R - 2*z_h, R + 2*z_h, 10000)
+        rho_h   = [rho_h1, -1, rho_h2]
+        rho_pos = [R - z_h, R, R + z_h]
+        sigma   = [sigma_h1, sigma_c, sigma_h2]
+        rho = np.zeros_like(r)
+        for i in range(3):
+            rho += gaussian(r, rho_pos[i], sigma[i], rho_h[i])
     root_indices = []
     for i in range(len(r)):
         if ((rho[i-1]>0 and rho[i]<0) or (rho[i-1]<0 and rho[i]>0)) and (np.abs(r[i]) < z_h):

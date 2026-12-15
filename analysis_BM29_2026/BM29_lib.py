@@ -11,14 +11,28 @@ from scipy.stats import f
 from scipy import optimize
 from scipy.optimize import curve_fit
 
-# COLORS
+# =================== COLORS ==================
+# color_dict = {
+#     "pure_lipid": "grey",
+#     "WT":       "dodgerblue",
+#     "A124T":    "crimson",
+#     "E46K":     "darkorange",
+#     "E61V":     "green",
+# }
 color_dict = {
-    "pure_lipid": "grey",
-    "WT": "dodgerblue",
-    "A124T": "crimson",
-    "E46K": "darkorange",
-    "E61V": "green",
+    "pure_lipid": ["grey", None],
+    "WT":         ["#332288", "Blues"],   # Indigo
+    "A124T":      ["#81527D", "Purples"], # Deep teal
+    "E46K":       ["#668044", "YlGn"],    # Forest
+    "E61V":       ["#B18A3B", "YlOrBr"],  # Ochre
+
+    "LV4":        ["#A64D5D", "Reds"],     # Crimson
+    "POPG":       ["#287C78", "Greens"],   # Plum
+    "DOPC_GM1":   ["#B46C3C", "Oranges"],  # Terracotta
+    "PCPS":       ["#52718B", "PuBu"],     # Steel blue
 }
+
+# =============================================
 
 def extract_sample_name(sample):
     sample = sample[:-13] + "_"
@@ -38,27 +52,30 @@ def blockpath(block):
 def gaussian(r, rho_pos, sigma, rho_h):
     return rho_h * np.exp(-0.5 * ((r - rho_pos) / sigma)**2)
 
-def EDP_plot_together(who, title, fit_function="ULV_spheric_asym_C4"):
+def EDP_plot_together(who, title, fit_function="ULV_spheric_asym_C4", colortype=None):
     norm = LogNorm(vmin=1, vmax=100)
     c_min = 0
     c_max = 100
     f=plt.figure(figsize=(12, 7.5))
     for sample in who:
-        if "WT" in sample_dict[sample]:
-            cmap = plt.cm.Blues
-            variant = "WT"
-        elif "A124T" in sample_dict[sample]:
-            cmap = plt.cm.Reds
-            variant = "A124T"
-        elif "E46K" in sample_dict[sample]:
-            cmap = plt.cm.Oranges
-            variant = "E46K"
-        elif "E61V" in sample_dict[sample]:
-            cmap = plt.cm.Greens
-            variant = "E61V"
-        elif "G14R" in sample_dict[sample]:
-            cmap = plt.cm.Purples
-            variant = "G14R"
+        if colortype is not None:
+            cmap = plt.colormaps[color_dict[colortype][1]]
+        else:
+            if "WT" in sample_dict[sample]:
+                cmap = plt.cm.Blues
+                variant = "WT"
+            elif "A124T" in sample_dict[sample]:
+                cmap = plt.cm.Reds
+                variant = "A124T"
+            elif "E46K" in sample_dict[sample]:
+                cmap = plt.cm.Oranges
+                variant = "E46K"
+            elif "E61V" in sample_dict[sample]:
+                cmap = plt.cm.Greens
+                variant = "E61V"
+            elif "G14R" in sample_dict[sample]:
+                cmap = plt.cm.Purples
+                variant = "G14R"
 
         if concentrations[sample] == 0:
             color = "grey"
@@ -185,7 +202,7 @@ def normalized_gaussian(x, mu=0.0, sigma=1.0):
     """Normalized Gaussian (probability density): integrates to 1."""
     return np.exp(-0.5 * ((x - mu) / sigma) ** 2) / (sigma * np.sqrt(2 * np.pi))
 
-def plot_together_lognorm_polydisp(who, fit_function_name="ULV_spheric_asym_C4_lognormal"):
+def plot_together_lognorm_polydisp(who, fit_function_name="ULV_spheric_asym_C4_lognormal", colortype=None, multimodality=None, params=None):
 
     plt.close("all")
 
@@ -193,67 +210,99 @@ def plot_together_lognorm_polydisp(who, fit_function_name="ULV_spheric_asym_C4_l
 
     c_min = 0
     c_max = 100
-
-    for sample in who:
-
-        if "WT" in sample_dict[sample]:
-            cmap = plt.colormaps["Blues"]
-        elif "A124T" in sample_dict[sample]:
-            cmap = plt.colormaps["Reds"]
-        elif "E46K" in sample_dict[sample]:
-            cmap = plt.colormaps["Oranges"]
-        elif "E61V" in sample_dict[sample]:
-            cmap = plt.colormaps["Greens"]
-        elif "G14R" in sample_dict[sample]:
-            cmap = plt.cm.Purples
-
-        R0, sigma = best_fits[sample][fit_function_name][1][0:2]
-
-        R = np.linspace(0, R0 + 40, 1000)
-        if ((fit_function_name == "ULV_spheric_asym_C4_lognormal") or (fit_function_name == "ULV_lognormal_sph_asym_TWO_prot_layers")):
-            P = lognorm.pdf(R, s=sigma, scale=R0)
-        elif fit_function_name == "ULV_spheric_asym_C4":
-            P = normalized_gaussian(R, mu=R0, sigma=sigma)
-
-        # 0 µM aSyn = grey
-        if concentrations[sample] == 0:
-            color = "grey"
-
-        else:
-            # Same color normalization as BIV_plot_together()
-            norm = (
-                concentrations[sample] - c_min
-            ) / (
-                c_max - c_min
-            )
-
-            # Avoid extremely pale colors
-            norm = 0.25 + 0.70 * norm
-
-            color = cmap(norm)
-
+    ##############################################################################################################################
+    if multimodality == "bimodal" and fit_function_name == "ULV_spheric_asym_C4_lognormal_bimodal" and params is not None:
+        sample = who[0]
+        
+        R1,   s1,   R2,   s2,   w = params[:5]
+        R = np.linspace(0, 85, 1000)
+        P = fit.lognormal_polydisp_bimodal(R, s1, R1, s2, R2, w)
         plt.plot(
             R,
             P,
-            color=color,
+            color="darkorange",
             label=sample_dict[sample],
             lw=4
         )
+        plt.xlabel("$R$ [nm]", fontsize=30)
+        plt.ylabel("$P(R)$", fontsize=30)
+        # plt.title(title)
+        plt.grid(True)
+        tick_params = {'labelsize': 30}
+        plt.tick_params(axis='both', **tick_params)
 
-    plt.xlabel("$R$ [nm]", fontsize=30)
-    plt.ylabel("$P(R)$", fontsize=30)
-    # plt.title(title)
-    plt.grid(True)
-    tick_params = {'labelsize': 30}
-    plt.tick_params(axis='both', **tick_params)
+        legend = plt.legend(
+            loc="center left",
+            bbox_to_anchor=(1, 0.5),
+            alignment="left"
+        )
+        return f
+    ###################################################################################################################################
+    
+    else:
+        for sample in who:
 
-    legend = plt.legend(
-        loc="center left",
-        bbox_to_anchor=(1, 0.5),
-        alignment="left"
-    )
+            if colortype == None:
+                if "WT" in sample_dict[sample]:
+                    cmap = plt.colormaps["Blues"]
+                elif "A124T" in sample_dict[sample]:
+                    cmap = plt.colormaps["Reds"]
+                elif "E46K" in sample_dict[sample]:
+                    cmap = plt.colormaps["Oranges"]
+                elif "E61V" in sample_dict[sample]:
+                    cmap = plt.colormaps["Greens"]
+                elif "G14R" in sample_dict[sample]:
+                    cmap = plt.cm.Purples
+            else:
+                cmap = plt.colormaps[color_dict[colortype][1]]
 
-    return f
+            R0, sigma = best_fits[sample][fit_function_name][1][0:2]
+
+            R = np.linspace(0, R0 + 40, 1000)
+            if ((fit_function_name == "ULV_spheric_asym_C4_lognormal") or (fit_function_name == "ULV_lognormal_sph_asym_prot_layer") or (fit_function_name == "ULV_lognormal_sph_asym_TWO_prot_layers")):
+                P = lognorm.pdf(R, s=sigma, scale=R0)
+            elif fit_function_name == "ULV_spheric_asym_C4":
+                P = normalized_gaussian(R, mu=R0, sigma=sigma)
+
+            # 0 µM aSyn = grey
+            if concentrations[sample] == 0:
+                color = "grey"
+
+            else:
+                # Same color normalization as BIV_plot_together()
+                norm = (
+                    concentrations[sample] - c_min
+                ) / (
+                    c_max - c_min
+                )
+
+                # Avoid extremely pale colors
+                norm = 0.25 + 0.70 * norm
+
+                color = cmap(norm)
+
+            plt.plot(
+                R,
+                P,
+                color=color,
+                label=sample_dict[sample],
+                lw=4
+            )
+
+        plt.xlabel("$R$ [nm]", fontsize=30)
+        plt.ylabel("$P(R)$", fontsize=30)
+        # plt.title(title)
+        plt.grid(True)
+        tick_params = {'labelsize': 30}
+        plt.tick_params(axis='both', **tick_params)
+
+        legend = plt.legend(
+            loc="center left",
+            bbox_to_anchor=(1, 0.5),
+            alignment="left"
+        )
+
+        return f
 
 # ===================================================================================================
 def plot_structure_factor_single_peak(who, initial_guess=None, qmax=1, function_name="lorentzian"):
@@ -994,14 +1043,14 @@ nice_sample_names = {
     "BXIII_S4": "15mM LV4 + 4μM Syn1",
     "BXIII_S5": "15mM LV4 + 6μM Syn1",
     "BXIII_S6": "15mM LV4 + 6μM Syn1 + 24μM aSynWT",
-    "BXIII_S11": "CSLB + 6μM Syn1",
-    "BXIII_S12": "CSLB + 4μM Syn1",
-    "BXIII_S13": "CSLB + 6μM Syn1 + 12μM aSynWT",
-    "BXIII_S14": "CSLB + 6μM Syn1 + 24μM aSynWT",
+    "BXIII_S11": "CSLBs + 6μM Syn1",
+    "BXIII_S12": "CSLBs + 4μM Syn1",
+    "BXIII_S13": "CSLBs + 6μM Syn1 + 12μM aSynWT",
+    "BXIII_S14": "CSLBs + 6μM Syn1 + 24μM aSynWT",
 
     "BXIV_S1": "15mM LV4 + 6μM Syn1 + 24μM ATP",
     "BXIV_S2": "23nM SVs + 6μM Syn1 + 24μM ATP",
-    "BXIV_S3": "CSLB + 6μM Syn1 + 24 μM ATP"
+    "BXIV_S3": "CSLBs + 6μM Syn1 + 24 μM ATP"
 }
 
 concentrations = {
@@ -1290,7 +1339,8 @@ best_fits = {
             3: [15.95, 3.259, 1.235, 1.2, 0.4041, 0.2597, 0.692, 1.89, 0.0001441, 0.0004347],
         },
         "ULV_spheric_asym_C4_lognormal": {
-            1: [15.47, 0.1933, 1.432, 0.9518, 0.3468, 0.3275, 0.6884, 1.893, 2.967e-07, 0.000445],
+            1: [9.615, 0.4496, 1.129, 1.184, 0.3719, 0.331, 0.7075, 1.889, 5.428e-07, 0.0004448],
+            2: [15.47, 0.1933, 1.432, 0.9518, 0.3468, 0.3275, 0.6884, 1.893, 2.967e-07, 0.000445],
         },
         'ULV_ellipsoid_asym_C4': {
             # 1: [16.48, 3.33, 0.8856, 0.2918, 1.543, 0.9217, 0.3228, 0.3626, 0.7047, 1.893, 3.148e-07, 0.0004243]
@@ -2413,8 +2463,8 @@ best_fits = {
             7: [19.6, 8.483, 1.2, 2.046, 0.4937, 0.2396, 0.8293, 1.8, 0.0001058, 0.000397],
         },
         "ULV_spheric_asym_C4_lognormal": {
-            2: [10.86, 0.7143, 3, 0.9518, 0.1812, 0.4986, 0.7707, 1.81, 3.479e-07, 0.0003053], 
             1: [10.79, 0.7079, 1.104, 2.5, 0.4985, 0.1854, 0.7654, 1.821, 3.566e-07, 0.0003044],
+            2: [10.86, 0.7143, 3, 0.9518, 0.1812, 0.4986, 0.7707, 1.81, 3.479e-07, 0.0003053], 
         },
         "ULV_sph_asym_prot_layer": {
             1: [17.94, 10, 1.167, 1.992, 0.4605, 0.2272, 0.7503, 1.821, 5, 1.2, 0.008231, 2.435e-07, 0.0004234], # as good as best
@@ -2676,4 +2726,17 @@ best_fits = {
     }
 }
 
+"""
+Block 3: pure protein scattering analysis of E61V and E46K (A124T in Mohammed's paper)\\
+Block 4: 15 mM LV4 + aSyn, 0 to 100 uM ==> sph. asym. fits, omega plots showing minor differences between WT and variants for E61V and E46K (A124T in Mohammed's paper), lognormal polydispersity development \\
+Block 5: 15 mM LV4 with rests of G14R, A53T, A30P ($\leq$25 uM) ==> wrong buffer was used; no valid bgr. sub. possible \\
+Block 6: (i) DOPC/GM1 (80/20) series (6 to 100 uM) with WT, at 25 uM with A124T, E46K, E61V ==> good fits with additional outer layer for GM1 head group, nice EDP evolution, fitting two layers (inside and outside) gives no real improvement of the fit; (ii) same measurements for POPG \cite{Cholak2020} ==> good fits in sph. asym. lognormal, lognormal polydispersity development \\ 
+Block 7: high concentrations (75, 100 uM) of aSyn (WT, variants) with pure DOPS and DOPC/DOPS (80/20) ==> DOPC/DOPS successful, no really satisfying fits for DOPS (Appendix ?) \\
+Block 8: 15 mM LV4 with aSyn WT and G14R peptides (1-25) ==> no visible changes, there seem to be problems with peptides \\
+Block 9: lower aSyn concentrations for pure DOPS and DOPC/DOPS (80/20) ==> see Block 7\\
+Block 10: LV4 and LV2 with Syn1 up to 2 uM ==> fit models ???\\
+Block 12: aSyn WT up to 80 uM with LV4 (30, 100, 200 nm), with pure DOPC, E61V with LV4 (30, 100, 200 nm), vesicles prepared with WT and G14R peptides (1-25) ==> different radii are not found during fitting (all ca. 15 nm), therefore currently no meaningful information about curvature dependece of aSyn binding \\
+Block 13: cluster architecture, aSyn's effect on density \cite{Sansevrino2023}, CSLBs and LV4 with Syn1 and aSyn ==> small change in distance of CSLBs depending on aSyn/ATP found, how to analyze LV4 ???\\ 
+Block 14: effect of ATP \cite{Milovanovic2018} -- CSLBs, LV4 with Syn1 and ATP ==> see Block 13 \\
+"""
 
