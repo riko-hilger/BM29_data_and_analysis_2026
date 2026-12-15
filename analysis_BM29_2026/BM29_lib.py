@@ -202,7 +202,7 @@ def normalized_gaussian(x, mu=0.0, sigma=1.0):
     """Normalized Gaussian (probability density): integrates to 1."""
     return np.exp(-0.5 * ((x - mu) / sigma) ** 2) / (sigma * np.sqrt(2 * np.pi))
 
-def plot_together_lognorm_polydisp(who, fit_function_name="ULV_spheric_asym_C4_lognormal", colortype=None):
+def plot_together_lognorm_polydisp(who, fit_function_name="ULV_spheric_asym_C4_lognormal", colortype=None, multimodality=None, params=None):
 
     plt.close("all")
 
@@ -210,70 +210,99 @@ def plot_together_lognorm_polydisp(who, fit_function_name="ULV_spheric_asym_C4_l
 
     c_min = 0
     c_max = 100
-
-    for sample in who:
-
-        if colortype == None:
-            if "WT" in sample_dict[sample]:
-                cmap = plt.colormaps["Blues"]
-            elif "A124T" in sample_dict[sample]:
-                cmap = plt.colormaps["Reds"]
-            elif "E46K" in sample_dict[sample]:
-                cmap = plt.colormaps["Oranges"]
-            elif "E61V" in sample_dict[sample]:
-                cmap = plt.colormaps["Greens"]
-            elif "G14R" in sample_dict[sample]:
-                cmap = plt.cm.Purples
-        else:
-            cmap = plt.colormaps[color_dict[colortype][1]]
-
-        R0, sigma = best_fits[sample][fit_function_name][1][0:2]
-
-        R = np.linspace(0, R0 + 40, 1000)
-        if ((fit_function_name == "ULV_spheric_asym_C4_lognormal") or (fit_function_name == "ULV_lognormal_sph_asym_prot_layer") or (fit_function_name == "ULV_lognormal_sph_asym_TWO_prot_layers")):
-            P = lognorm.pdf(R, s=sigma, scale=R0)
-        elif fit_function_name == "ULV_spheric_asym_C4":
-            P = normalized_gaussian(R, mu=R0, sigma=sigma)
-
-        # 0 µM aSyn = grey
-        if concentrations[sample] == 0:
-            color = "grey"
-
-        else:
-            # Same color normalization as BIV_plot_together()
-            norm = (
-                concentrations[sample] - c_min
-            ) / (
-                c_max - c_min
-            )
-
-            # Avoid extremely pale colors
-            norm = 0.25 + 0.70 * norm
-
-            color = cmap(norm)
-
+    ##############################################################################################################################
+    if multimodality == "bimodal" and fit_function_name == "ULV_spheric_asym_C4_lognormal_bimodal" and params is not None:
+        sample = who[0]
+        
+        R1,   s1,   R2,   s2,   w = params[:5]
+        R = np.linspace(0, 85, 1000)
+        P = fit.lognormal_polydisp_bimodal(R, s1, R1, s2, R2, w)
         plt.plot(
             R,
             P,
-            color=color,
+            color="darkorange",
             label=sample_dict[sample],
             lw=4
         )
+        plt.xlabel("$R$ [nm]", fontsize=30)
+        plt.ylabel("$P(R)$", fontsize=30)
+        # plt.title(title)
+        plt.grid(True)
+        tick_params = {'labelsize': 30}
+        plt.tick_params(axis='both', **tick_params)
 
-    plt.xlabel("$R$ [nm]", fontsize=30)
-    plt.ylabel("$P(R)$", fontsize=30)
-    # plt.title(title)
-    plt.grid(True)
-    tick_params = {'labelsize': 30}
-    plt.tick_params(axis='both', **tick_params)
+        legend = plt.legend(
+            loc="center left",
+            bbox_to_anchor=(1, 0.5),
+            alignment="left"
+        )
+        return f
+    ###################################################################################################################################
+    
+    else:
+        for sample in who:
 
-    legend = plt.legend(
-        loc="center left",
-        bbox_to_anchor=(1, 0.5),
-        alignment="left"
-    )
+            if colortype == None:
+                if "WT" in sample_dict[sample]:
+                    cmap = plt.colormaps["Blues"]
+                elif "A124T" in sample_dict[sample]:
+                    cmap = plt.colormaps["Reds"]
+                elif "E46K" in sample_dict[sample]:
+                    cmap = plt.colormaps["Oranges"]
+                elif "E61V" in sample_dict[sample]:
+                    cmap = plt.colormaps["Greens"]
+                elif "G14R" in sample_dict[sample]:
+                    cmap = plt.cm.Purples
+            else:
+                cmap = plt.colormaps[color_dict[colortype][1]]
 
-    return f
+            R0, sigma = best_fits[sample][fit_function_name][1][0:2]
+
+            R = np.linspace(0, R0 + 40, 1000)
+            if ((fit_function_name == "ULV_spheric_asym_C4_lognormal") or (fit_function_name == "ULV_lognormal_sph_asym_prot_layer") or (fit_function_name == "ULV_lognormal_sph_asym_TWO_prot_layers")):
+                P = lognorm.pdf(R, s=sigma, scale=R0)
+            elif fit_function_name == "ULV_spheric_asym_C4":
+                P = normalized_gaussian(R, mu=R0, sigma=sigma)
+
+            # 0 µM aSyn = grey
+            if concentrations[sample] == 0:
+                color = "grey"
+
+            else:
+                # Same color normalization as BIV_plot_together()
+                norm = (
+                    concentrations[sample] - c_min
+                ) / (
+                    c_max - c_min
+                )
+
+                # Avoid extremely pale colors
+                norm = 0.25 + 0.70 * norm
+
+                color = cmap(norm)
+
+            plt.plot(
+                R,
+                P,
+                color=color,
+                label=sample_dict[sample],
+                lw=4
+            )
+
+        plt.xlabel("$R$ [nm]", fontsize=30)
+        plt.ylabel("$P(R)$", fontsize=30)
+        # plt.title(title)
+        plt.grid(True)
+        tick_params = {'labelsize': 30}
+        plt.tick_params(axis='both', **tick_params)
+
+        legend = plt.legend(
+            loc="center left",
+            bbox_to_anchor=(1, 0.5),
+            alignment="left"
+        )
+
+        return f
 
 # ===================================================================================================
 def plot_structure_factor_single_peak(who, initial_guess=None, qmax=1, function_name="lorentzian"):
@@ -2434,8 +2463,8 @@ best_fits = {
             7: [19.6, 8.483, 1.2, 2.046, 0.4937, 0.2396, 0.8293, 1.8, 0.0001058, 0.000397],
         },
         "ULV_spheric_asym_C4_lognormal": {
-            2: [10.86, 0.7143, 3, 0.9518, 0.1812, 0.4986, 0.7707, 1.81, 3.479e-07, 0.0003053], 
             1: [10.79, 0.7079, 1.104, 2.5, 0.4985, 0.1854, 0.7654, 1.821, 3.566e-07, 0.0003044],
+            2: [10.86, 0.7143, 3, 0.9518, 0.1812, 0.4986, 0.7707, 1.81, 3.479e-07, 0.0003053], 
         },
         "ULV_sph_asym_prot_layer": {
             1: [17.94, 10, 1.167, 1.992, 0.4605, 0.2272, 0.7503, 1.821, 5, 1.2, 0.008231, 2.435e-07, 0.0004234], # as good as best

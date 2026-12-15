@@ -12,6 +12,7 @@ from multiprocessing import Pool
 from functools import partial
 from tqdm import tqdm
 import BM29_lib as BM29
+from scipy.stats import lognorm
 
 plt.rcParams['font.size']   = 18
 plt.rcParams['text.usetex'] = True
@@ -44,6 +45,31 @@ base_path = Path("/home/AG_Salditt/Projekte_Membranbiophysik/Riko_BA/Data/BM26/S
 #============== DAB (Debye Anderson Brumberger) Model =====================================
 def DAB_model(q, c, xi):
     return c / (1 + (q*xi)**2)**2
+
+# ================== model for spherical ULV (asym. EDP) with lognormal, bimodal polydispersity =============================
+
+def lognormal_polydisp_bimodal(R, s1, R1, s2, R2, w):
+    # R0 is the median of the distribution, sigma is the shape parameter (not standard deviation) !!!
+    # the weight w guarantees that the total distribution is normalized to 1 at all time
+    P = w * lognorm.pdf(R, s=s1, scale=R1) + (1-w) *lognorm.pdf(R, s=s2, scale=R2)
+    return P
+
+def ULV_spheric_asym_lognormal_bimodal(q, R1, s1, R2, s2, w, rho_h1,   rho_h2,   sigma_h1,  sigma_h2,  sigma_c,    z_h,   scale, c2, c3, c4):
+    # R2 > R1 should hold
+    I_func_partial = partial(spheric_asym_lognormal_bimodal_integrator, R1=R1, s1=s1, R2=R2, s2=s2, w=w, rho_h1=rho_h1, rho_h2=rho_h2,
+                             sigma_h1=sigma_h1, sigma_h2=sigma_h2, sigma_c=sigma_c, z_h=z_h)
+    with Pool(processes=9) as pool: 
+        #I_res = list(tqdm(pool.imap(I_func_partial, q), total=len(q), desc="Computing I(q)", ncols=80))
+        I_res = pool.map(I_func_partial, q)
+
+    return scale * np.array(I_res) + c2 * q**(-c3) + c4      
+
+def spheric_asym_lognormal_bimodal_integrator(q, R1, s1, R2, s2, w, rho_h1,   rho_h2,   sigma_h1,  sigma_h2,  sigma_c,    z_h):
+    #q, R, sigma_R, eps, sigma_eps, rho_h, sigma_h, sigma_c, z_h = args
+    n_R    = 1000
+    R_vals = np.linspace(1e-1, 85, n_R)    
+    I      = np.trapezoid(lognormal_polydisp_bimodal(R_vals, s1, R1, s2, R2, w) * np.abs(F_spheric_asym(q, R_vals, rho_h1, rho_h2, sigma_h1, sigma_h2, sigma_c, z_h))**2, R_vals)
+    return I 
 
 # ================== model for spherical ULV (asym. EDP) with lognorm. polydisp., TWO protein layers =============================
 
@@ -900,7 +926,6 @@ def F_spheric_asym(q, R, rho_h1, rho_h2, sigma_h1, sigma_h2, sigma_c, z_h):
 
 #=========== spherical ULV model with numerical integration over LOG NORMAL polydispersity =====================================
 # ============= Log-normal distribution for polydispersity ==========================================
-from scipy.stats import lognorm
 def lognormal_polydisp(R, sigma, R0):
     P = lognorm.pdf(R, s=sigma, scale=R0)
     return P
